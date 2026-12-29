@@ -11,10 +11,19 @@
             <path fill='none' stroke='%232563eb' stroke-width='2.5' d='M3 5h18v14H3zM3 6l9 7 9-7'/></svg>"
     >
     <script>
-        // Runs before first paint so a saved theme does not flash.
-        const savedTheme = localStorage.getItem('theme');
-        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = ['light', 'dark'].includes(savedTheme) ? savedTheme : systemTheme;
+        const systemDark = matchMedia('(prefers-color-scheme: dark)');
+        systemDark.addEventListener('change', applyTheme);
+
+        function applyTheme() {
+            const saved = localStorage.getItem('theme');
+            const mode = ['light', 'dark'].includes(saved) ? saved : 'auto';
+            const systemTheme = systemDark.matches ? 'dark' : 'light';
+            document.documentElement.dataset.themeMode = mode;
+            document.documentElement.dataset.theme = mode === 'auto' ? systemTheme : mode;
+        }
+
+        // Runs before first paint so the wrong theme does not flash.
+        applyTheme();
     </script>
     <style>
         /* Latin subset. Other scripts fall back to the system font. See figtree-LICENSE.txt. */
@@ -231,6 +240,16 @@
         .icon-button:hover {
             background: var(--well);
             color: var(--text);
+        }
+
+        #theme svg {
+            display: none;
+        }
+
+        [data-theme-mode='auto'] #theme .theme-auto,
+        [data-theme-mode='light'] #theme .theme-light,
+        [data-theme-mode='dark'] #theme .theme-dark {
+            display: block;
         }
 
         .search {
@@ -663,8 +682,17 @@
         <header>
             <h1>SES Local Inbox</h1>
             <span id="count" class="muted" role="status"></span>
-            <button id="theme" class="icon-button" type="button" aria-label="Switch theme" title="Switch theme">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg>
+            <button id="theme" class="icon-button" type="button">
+                <svg class="theme-auto" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/>
+                </svg>
+                <svg class="theme-light" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5V4M12 20v1.5M2.5 12H4M20 12h1.5"/>
+                    <path d="M5.3 5.3l1 1M17.7 17.7l1 1M5.3 18.7l1-1M17.7 6.3l1-1"/>
+                </svg>
+                <svg class="theme-dark" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>
+                </svg>
             </button>
             <button id="clear" class="icon-button" type="button" aria-label="Clear all emails" title="Clear all emails">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
@@ -740,6 +768,7 @@
     </template>
     <script>
         const POLL_INTERVAL_MS = 1000;
+        const NEXT_THEME_MODES = { auto: 'light', light: 'dark', dark: 'auto' };
         const AVATAR_TONES = 5; // Matches the data-tone styles.
         const byId = id => document.getElementById(id);
         const entries = new Map(); // Keyed by messageId, oldest first.
@@ -755,7 +784,6 @@
         byId('download').addEventListener('click', downloadEmail);
         byId('back').addEventListener('click', closeEmail);
         document.addEventListener('keydown', moveWithArrows);
-        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', followSystemTheme);
 
         async function poll() {
             await refreshEmails();
@@ -1000,15 +1028,21 @@
         }
 
         function switchTheme() {
-            const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-            document.documentElement.dataset.theme = theme;
-            localStorage.setItem('theme', theme);
+            const mode = NEXT_THEME_MODES[document.documentElement.dataset.themeMode];
+            if (mode === 'auto') {
+                localStorage.removeItem('theme');
+            } else {
+                localStorage.setItem('theme', mode);
+            }
+            applyTheme();
+            labelThemeButton();
         }
 
-        function followSystemTheme({ matches }) {
-            if (!localStorage.getItem('theme')) {
-                document.documentElement.dataset.theme = matches ? 'dark' : 'light';
-            }
+        function labelThemeButton() {
+            const mode = document.documentElement.dataset.themeMode;
+            const label = `Theme: ${mode}. Switch to ${NEXT_THEME_MODES[mode]}`;
+            byId('theme').title = label;
+            byId('theme').setAttribute('aria-label', label);
         }
 
         async function clearStore() {
@@ -1050,6 +1084,7 @@
             setTimeout(() => URL.revokeObjectURL(link.href), POLL_INTERVAL_MS);
         }
 
+        labelThemeButton();
         poll();
     </script>
 </body>
