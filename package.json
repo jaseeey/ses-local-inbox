@@ -1,6 +1,6 @@
 {
   "name": "@jaseeey/ses-local-inbox",
-  "version": "2.11.1",
+  "version": "2.11.2",
   "description": "A local inbox for testing Amazon Simple Email Service (AWS SES) emails, supporting the V1 and V2 APIs",
   "license": "MIT",
   "author": "Adam Jones (domdomegg)",
