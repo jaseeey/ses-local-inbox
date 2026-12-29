@@ -1,0 +1,81 @@
+name: Publish to npm
+
+# Runs on every push to master, but only releases when package.json has a version that is not on npm yet.
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: write # Creates the tag and GitHub release
+  id-token: write # Lets npm verify this workflow, so no token is needed
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    name: Test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build and test
+        run: npm run build && npm test
+
+      - name: Check whether this version is already published
+        id: package
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          # The last number holds the original's last number, then two digits for our release: 2.11.101 is 2.11.1, release 1
+          IFS=. read -r major minor patch <<< "$version"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || (( patch % 100 == 0 )); then
+            echo "::error::Version $version does not include a release number. See CONTRIBUTING.md."
+            exit 1
+          fi
+          echo "upstream=$major.$minor.$(( patch / 100 ))" >> "$GITHUB_OUTPUT"
+          published="$(npm view "$name@$version" version 2>/dev/null || true)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "is_published=$([ "$published" = "$version" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish package
+        if: steps.package.outputs.is_published == 'false'
+        run: npm publish
+
+      # Separate from publishing, so a re-run can still create a release that is missing.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Prefixed because the original's tags, which this fork inherited, also look like v2.11.1
+          TAG: ses-local-inbox-v${{ steps.package.outputs.version }}
+          TITLE: v${{ steps.package.outputs.version }}
+          UPSTREAM: ${{ steps.package.outputs.upstream }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+            exit 0
+          fi
+          previous="$(gh release view --json tagName --jq .tagName 2>/dev/null || echo "v$UPSTREAM")"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" \
+            --generate-notes --notes-start-tag "$previous" \
+            --notes "Based on [aws-ses-v2-local $UPSTREAM](https://github.com/domdomegg/aws-ses-v2-local/tree/v$UPSTREAM)."

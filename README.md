@@ -8,21 +8,23 @@ Test your app's emails without sending them. ses-local-inbox stands in for Amazo
 | - | - |
 | ![A plain text email open in the inbox](./branding/text-email.png) | ![The inbox in its dark theme](./branding/dark-theme.png) |
 
-This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local) by [Adam Jones](https://github.com/domdomegg), who wrote the SES server it is built on. See [what this fork changes](#what-this-fork-changes).
+This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local) by [Adam Jones](https://github.com/domdomegg), who wrote the SES server it is built on. It is not a separate direction for the project: it follows the original's releases and keeps a set of changes on top. See [what this fork changes](#what-this-fork-changes).
 
 ## Quick start
 
-The package is not on npm yet, so run it from source with a current LTS version of [Node.js](https://nodejs.org/):
+With a current LTS version of [Node.js](https://nodejs.org/), run:
 
 ```sh
-git clone https://github.com/jaseeey/ses-local-inbox.git
-cd ses-local-inbox
-npm ci
-npm run build
-node dist/cli.js
+npx @jaseeey/ses-local-inbox
 ```
 
 Open [localhost:8005](http://localhost:8005), then [point your app at it](#connect-your-app). Emails are kept in memory, so they are gone when the server stops.
+
+To add it to a project instead, install it and use the `ses-local-inbox` command in your `package.json` scripts:
+
+```sh
+npm install --save-dev @jaseeey/ses-local-inbox
+```
 
 ## What this fork changes
 
@@ -40,7 +42,19 @@ The SES APIs, templates and SMTP forwarding work as they do in the original. Thi
 
 It also adds two things to the HTTP API: `DELETE /store/:messageId`, and a `rawHeaders` field on raw emails in `GET /store`.
 
-The command and package are called `ses-local-inbox`. Some API error messages still start with `aws-ses-v2-local`, which makes it easier to bring in changes from the original.
+Some API error messages still start with `aws-ses-v2-local`, which makes it easier to bring in changes from the original.
+
+### Versions
+
+Each version shows which aws-ses-v2-local version it is based on. The last two digits are this fork's own release number, and everything before them comes from the original:
+
+| aws-ses-v2-local | This fork |
+| - | - |
+| 2.11.0 | 2.11.1, 2.11.2 and so on |
+| 2.11.1 | 2.11.101, 2.11.102 and so on |
+| 2.12.0 | 2.12.1, 2.12.2 and so on |
+
+This means that 2.11.1 of this fork is based on 2.11.0 of the original, not 2.11.1. Each [release](https://github.com/jaseeey/ses-local-inbox/releases) also names the original version it includes.
 
 ## Features
 
@@ -197,7 +211,7 @@ See [.env.example](./.env.example) for sample values. The server does not load `
 
 ### Docker
 
-Build and run the image:
+Build and run the image from a copy of this repository:
 
 ```sh
 docker build -t ses-local-inbox .
@@ -209,10 +223,12 @@ There is also a [compose.yaml](./compose.yaml) to copy from.
 ### As a library
 
 ```javascript
-import server from 'ses-local-inbox';
+const { default: server } = require('@jaseeey/ses-local-inbox');
 
-await server({ port: 8005 });
+server({ port: 8005 });
 ```
+
+In TypeScript compiled to CommonJS, use `import server from '@jaseeey/ses-local-inbox'`.
 
 ## HTTP API
 

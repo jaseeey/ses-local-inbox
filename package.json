@@ -1,12 +1,18 @@
 {
-  "name": "ses-local-inbox",
-  "version": "2.11.0",
+  "name": "@jaseeey/ses-local-inbox",
+  "version": "2.11.1",
   "description": "A local inbox for testing Amazon Simple Email Service (AWS SES) emails, supporting the V1 and V2 APIs",
   "license": "MIT",
   "author": "Adam Jones (domdomegg)",
+  "contributors": [
+    "Jason Ilicic (https://github.com/jaseeey)"
+  ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/jaseeey/ses-local-inbox.git"
+    "url": "git+https://github.com/jaseeey/ses-local-inbox.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
