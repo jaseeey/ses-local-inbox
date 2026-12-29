@@ -40,7 +40,7 @@ The SES APIs, templates and SMTP forwarding work as they do in the original. Thi
 | **Deleting** | All emails at once | One email or all of them |
 | **Email scripts** | Not isolated from the page | Blocked by a sandbox |
 
-It also adds two things to the HTTP API: `DELETE /store/:messageId`, and a `rawHeaders` field on raw emails in `GET /store`.
+It also adds two things to the HTTP API: `DELETE /store/:messageId`, and a `rawHeaders` field on raw emails in `GET /store`. Raw emails also download as the original message, with every header intact.
 
 Some API error messages still start with `aws-ses-v2-local`, which makes it easier to bring in changes from the original.
 

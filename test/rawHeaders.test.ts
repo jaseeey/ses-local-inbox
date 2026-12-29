@@ -28,10 +28,12 @@ const Data = Buffer.from([
 const getEmails = async () => (await axios<Store>({baseURL, url: '/store'})).data.emails;
 
 describe('raw headers', () => {
-	test.each([
+	const versions = [
 		['v1', async () => new SES(config).send(new SendRawEmailCommand({RawMessage: {Data}}))],
 		['v2', async () => new SESv2Client(config).send(new SendEmailCommand({Content: {Raw: {Data}}}))],
-	])('are kept as sent with the %s API', async (version, send) => {
+	] as const;
+
+	test.each(versions)('are kept as sent with the %s API', async (version, send) => {
 		await send();
 
 		expect((await getEmails())[0]?.rawHeaders).toEqual([
@@ -43,5 +45,14 @@ describe('raw headers', () => {
 			{name: 'X-Encoded', value: '=?utf-8?B?SGk=?='},
 			{name: 'X-Folded', value: 'one two: three'},
 		]);
+	});
+
+	test.each(versions)('are downloaded in the original message with the %s API', async (version, send) => {
+		await send();
+		const messageId = (await getEmails())[0]?.messageId;
+
+		const {data} = await axios<{body: {data: number[]}}>({baseURL, url: '/get-emlContent', params: {messageId}});
+
+		expect(Buffer.from(data.body.data).equals(Data)).toBe(true);
 	});
 });

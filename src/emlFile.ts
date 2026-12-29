@@ -8,6 +8,11 @@ export type CreateEmlContentResult = {
 };
 
 export const createEmlContent = async (email: Email): Promise<CreateEmlContentResult> => {
+	// Raw emails already are an .eml file, and rebuilding them would drop headers.
+	if (email.raw) {
+		return {messageId: email.messageId, fileName: email.subject, body: Buffer.from(email.raw, 'base64')};
+	}
+
 	const transporter = createTransport({
 		streamTransport: true,
 		buffer: true,
