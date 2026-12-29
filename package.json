@@ -1,17 +1,17 @@
 {
-  "name": "aws-ses-v2-local",
+  "name": "ses-local-inbox",
   "version": "2.11.0",
-  "description": "A local version of Amazon Simple Email Service (AWS SES) supporting the V2 API",
+  "description": "A local inbox for testing Amazon Simple Email Service (AWS SES) emails, supporting the V1 and V2 APIs",
   "license": "MIT",
   "author": "Adam Jones (domdomegg)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/domdomegg/aws-ses-v2-local.git"
+    "url": "https://github.com/jaseeey/ses-local-inbox.git"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "aws-ses-v2-local": "dist/cli.js"
+    "ses-local-inbox": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -21,7 +21,7 @@
   "scripts": {
     "start": "npm run build:watch & nodemon ./dist/cli.js",
     "test": "vitest run && npm run test:binary_exists",
-    "test:binary_exists": "npm run prepublishOnly && node -e \"require('fs').access(require('./package.json').bin['aws-ses-v2-local'], (err) => process.exit(err ? 1 : 0))\"",
+    "test:binary_exists": "npm run prepublishOnly && node -e \"require('fs').access(require('./package.json').bin['ses-local-inbox'], (err) => process.exit(err ? 1 : 0))\"",
     "test:watch": "vitest",
     "lint": "eslint",
     "format": "eslint --fix",

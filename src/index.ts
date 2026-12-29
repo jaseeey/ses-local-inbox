@@ -44,6 +44,10 @@ const server = async (partialConfig: Partial<Config> = {}): Promise<Server> => {
 		res.sendFile('index.html', {root: path.join(__dirname, '../static')});
 	});
 
+	app.get('/figtree.woff2', (req, res) => {
+		res.sendFile('figtree.woff2', {root: path.join(__dirname, '../static')});
+	});
+
 	app.post('/clear-store', (req, res) => {
 		clearStore();
 		res.status(200).send({message: 'Store cleared'});

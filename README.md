@@ -1,14 +1,16 @@
-# aws-ses-v2-local
+# ses-local-inbox
 
 A local version of Amazon Simple Email Service (AWS SES) supporting both the [V1 API](https://docs.aws.amazon.com/ses/latest/APIReference/Welcome.html) and the [V2 API](https://docs.aws.amazon.com/ses/latest/APIReference-V2/Welcome.html). Currently focuses on the SendEmail and SendRawEmail endpoints.
 
 Are you using serverless-offline? You might be interested in [serverless-offline-ses-v2](https://github.com/domdomegg/serverless-offline-ses-v2).
 
-![Screenshot of the email viewer tool](./branding/text-email.png)
+This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local) by Adam Jones, with a redesigned email viewer.
 
-| HTML emails | Dark theme |
+![The inbox, with a list of emails beside an open HTML email](./branding/html-email.png)
+
+| Text emails | Dark theme |
 | - | - |
-| ![The viewer tool showing an HTML email](./branding/html-email.png) | ![The viewer tool with a dark theme: white on black instead of black on white](branding/dark-theme.png) |
+| ![The inbox showing a plain text email](./branding/text-email.png) | ![The inbox in its dark theme](./branding/dark-theme.png) |
 
 ## Features
 
@@ -28,7 +30,8 @@ Are you using serverless-offline? You might be interested in [serverless-offline
 - To, Cc, Bcc, ReplyTo and From addresses
 - Plain text and HTML emails
 - Accept and view attachments
-- Built in web viewer, with live inbox, optional dark theme, and compatibility with all emails
+- View message headers
+- Built in web inbox that updates live, with search, keyboard navigation, light and dark themes, and desktop, tablet and phone layouts
 - API access to emails at `GET /store`
 - Health check endpoint at `GET /health-check`
 - Control it from the CLI, or import it as a library
@@ -38,26 +41,26 @@ Are you using serverless-offline? You might be interested in [serverless-offline
 ## Install
 
 ```
-npm install aws-ses-v2-local
+npm install ses-local-inbox
 ```
 
 ## Usage
 
-### Setting up aws-ses-v2-local
+### Setting up ses-local-inbox
 
-Run it as a command line tool (in your package.json scripts, or install it globally with `npm install -g aws-ses-v2-local`)
+Run it as a command line tool (in your package.json scripts, or install it globally with `npm install -g ses-local-inbox`)
 
 ```
-aws-ses-v2-local
+ses-local-inbox
 ```
 
 Alternatively, you can import it and run it yourself (along with optional config for the port):
 
 ```typescript
-import server from 'aws-ses-v2-local'
+import server from 'ses-local-inbox'
 
 server({ port: 8005 })
-console.log('aws-ses-v2-local: server up and running')
+console.log('ses-local-inbox: server up and running')
 ```
 
 ### Setting up your application
@@ -72,7 +75,7 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2"
 
 const ses = new SESv2Client({
     endpoint: 'http://localhost:8005',
-    region: 'aws-ses-v2-local',
+    region: 'ses-local-inbox',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
 });
 await ses.send(new SendEmailCommand({
@@ -97,7 +100,7 @@ import { SES, SendEmailCommand } from '@aws-sdk/client-ses'
 
 const ses = new SES({
     endpoint: 'http://localhost:8005',
-    region: 'aws-ses-v2-local',
+    region: 'ses-local-inbox',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
 })
 await ses.send(new SendEmailCommand({
@@ -120,7 +123,7 @@ import AWS from 'aws-sdk'
 
 const ses = new AWS.SESV2({
     endpoint: 'http://localhost:8005',
-    region: 'aws-ses-v2-local',
+    region: 'ses-local-inbox',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
 })
 ses.sendEmail({
@@ -145,7 +148,7 @@ import * as aws from '@aws-sdk/client-ses'
 
 const ses = new aws.SES({
     endpoint: 'http://localhost:8005',
-    region: 'aws-ses-v2-local',
+    region: 'ses-local-inbox',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
 })
 const transporter = nodemailer.createTransport({ SES: { ses, aws } })
@@ -187,4 +190,4 @@ Navigate to the address and port where the server is running in your browser (e.
 
 ### Docker
 
-A Dockerfile that bakes the `/dist/cli.js` is provided. There is also a `docker-compose.yml` template to create a container running the aws-ses-v2-local mock server.
+A Dockerfile that bakes the `/dist/cli.js` is provided. There is also a `compose.yaml` template to create a container running the ses-local-inbox mock server.

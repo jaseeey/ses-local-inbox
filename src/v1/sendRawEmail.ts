@@ -2,6 +2,7 @@ import type {RequestHandler} from 'express';
 import {type AddressObject, simpleParser} from 'mailparser';
 import {saveEmail} from '../store';
 import {z} from 'zod';
+import {getRawHeaders} from '../rawHeaders';
 import {getCurrentTimestamp, getMessageId} from '../util';
 import {sendV1Error} from '../errors';
 
@@ -59,6 +60,7 @@ const handler: RequestHandler = async (req, res) => {
 			html: message.html || undefined,
 		},
 		attachments: message.attachments.map((a) => ({...a, content: a.content.toString('base64')})),
+		rawHeaders: getRawHeaders(message),
 		at: getCurrentTimestamp(),
 	});
 

@@ -27,6 +27,8 @@ export type Email = {
 	};
 	attachments: {content: string; contentType: string; filename?: string | undefined; size: number}[];
 	headers?: {name: string; value: string}[] | undefined;
+	// Every header of the original MIME message, for raw sends. Only for display: `headers` is what gets re-sent.
+	rawHeaders?: {name: string; value: string}[] | undefined;
 	at: number;
 };
 

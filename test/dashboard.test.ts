@@ -16,7 +16,18 @@ test('serves the web dashboard at /', async () => {
 
 	expect(res.status).toBe(200);
 	expect(res.headers['content-type']).toContain('text/html');
-	expect(res.data).toContain('aws-ses-v2-local');
+	expect(res.data).toContain('SES Local Inbox');
+});
+
+test('serves the web dashboard font without authentication', async () => {
+	const res = await axios({
+		method: 'get',
+		baseURL,
+		url: '/figtree.woff2',
+	});
+
+	expect(res.status).toBe(200);
+	expect(res.headers['content-type']).toBe('font/woff2');
 });
 
 // Regression test for https://github.com/domdomegg/aws-ses-v2-local/issues/106
@@ -44,7 +55,7 @@ test('serves the web dashboard when installed under a dot-prefixed directory', a
 		});
 
 		expect(res.status).toBe(200);
-		expect(res.data).toContain('aws-ses-v2-local');
+		expect(res.data).toContain('SES Local Inbox');
 	} finally {
 		if (s) {
 			await new Promise<void>((resolve, reject) => {

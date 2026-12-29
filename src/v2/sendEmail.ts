@@ -3,6 +3,7 @@ import {type AddressObject, simpleParser} from 'mailparser';
 import {saveEmail} from '../store';
 import {z} from 'zod';
 import {charsetDataSchema, emailAddressListSchema, messageHeadersSchema} from '../validation';
+import {getRawHeaders} from '../rawHeaders';
 import {getCurrentTimestamp, getMessageId} from '../util';
 import {sendV2Error} from '../errors';
 import {
@@ -190,6 +191,7 @@ const handleRaw: RequestHandler = async (req, res) => {
 			html: message.html || undefined,
 		},
 		attachments: message.attachments.map((a) => ({...a, content: a.content.toString('base64')})),
+		rawHeaders: getRawHeaders(message),
 		at: getCurrentTimestamp(),
 	});
 

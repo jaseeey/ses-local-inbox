@@ -22,13 +22,13 @@ if (typeof argv.port === 'number' && !Number.isNaN(argv.port)) {
 	config.port = argv.port;
 }
 
-console.log('aws-ses-v2-local: starting server...');
+console.log('ses-local-inbox: starting server...');
 server(config)
 	.then((s) => {
-		console.log(`aws-ses-v2-local: server running at ${getAddress(s)}`);
+		console.log(`ses-local-inbox: server running at ${getAddress(s)}`);
 	})
 	.catch((error: unknown) => {
-		console.log('aws-ses-v2-local: failed to start server');
+		console.log('ses-local-inbox: failed to start server');
 		console.error(error);
 		process.exit(1);
 	});

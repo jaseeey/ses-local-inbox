@@ -3,333 +3,1054 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>aws-ses-v2-local viewer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SES Local Inbox</title>
+    <link
+        rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>
+            <path fill='none' stroke='%232563eb' stroke-width='2.5' d='M3 5h18v14H3zM3 6l9 7 9-7'/></svg>"
+    >
+    <script>
+        // Runs before first paint so a saved theme does not flash.
+        const savedTheme = localStorage.getItem('theme');
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = ['light', 'dark'].includes(savedTheme) ? savedTheme : systemTheme;
+    </script>
     <style>
-        /* Theming */
-
-        html,
-        html[data-theme='light'] {
-            --background: #fff;
-            --background-inset: #fafafa;
-            --borders: #ccc;
-            --color: #000;
-            --link: #0ea5e9;
-            --link-hover: #38bdf8;
-            --error-background: #d32f2f;
-            --error-text: #fff;
+        /* Latin subset. Other scripts fall back to the system font. See figtree-LICENSE.txt. */
+        @font-face {
+            font-family: Figtree;
+            font-weight: 300 900;
+            font-display: swap;
+            src: url(/figtree.woff2) format('woff2');
         }
 
-        html[data-theme='dark'] {
-            --background: #18181B;
-            --background-inset: #27272A;
-            --borders: #3F3F46;
-            --color: #fff;
-            --link: #0ea5e9;
-            --link-hover: #38bdf8;
-            --error-background: #d32f2f;
-            --error-text: #fff;
+        :root {
+            color-scheme: light;
+            --background: #e8ecf3;
+            --pane: #fff;
+            --well: #dce2ec;
+            --well-hover: #d0d8e5;
+            --raised: #fff;
+            --hover: #dfe5ee;
+            --selected: #fff;
+            --selected-shadow: 0 1px 3px rgb(30 41 70 / 12%);
+            --pane-shadow: 0 1px 4px rgb(30 41 70 / 10%);
+            --text: #1a2133;
+            --muted: #535e76;
+            --border: #e4e8ef;
+            --accent: #4257d6;
+            --error-background: #fbdedb;
+            --error-text: #8f1d18;
         }
 
-        html[class^="theme-change"],
-        html[class^="theme-change"] *,
-        html[class^="theme-change"] *:before,
-        html[class^="theme-change"] *:after {
-            transition: background-color 400ms, border-color 400ms, color 100ms !important;
-            transition-delay: 0 !important;
+        :root[data-theme='dark'] {
+            color-scheme: dark;
+            --background: #141821;
+            --pane: #1f2430;
+            --well: #2a303e;
+            --well-hover: #353c4c;
+            --raised: #454e63;
+            --hover: #1d222d;
+            --selected: #272d3a;
+            --selected-shadow: none;
+            --pane-shadow: none;
+            --text: #ebeef5;
+            --muted: #a2abbe;
+            --border: #2f3645;
+            --accent: #8b9cff;
+            --error-background: #4a2523;
+            --error-text: #ffd9d6;
         }
 
-        /* General styles */
-
-        html {
-            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-            margin: 1em 2em 2em 2em;
-            color: var(--color);
-            background: var(--background)
+        * {
+            box-sizing: border-box;
         }
 
-        button {
-            background: var(--background-inset);
-            transition: background-color 200ms;
-            color: var(--color);
-            border: 1px solid var(--borders);
-            padding: 6px 10px;
-            font-size: 100%;
-            cursor: pointer;
-            border-radius: 4px;
+        [hidden] {
+            display: none !important;
         }
 
-        button:hover {
-            background: var(--background);
-        }
-
-        a {
-            color: var(--link)
-        }
-
-        a:hover {
-            color: var(--link-hover)
-        }
-
-        .title {
+        body {
             display: flex;
-            flex-direction: row;
-            align-items: center;
+            gap: 10px;
+            height: 100vh;
+            height: 100dvh;
+            margin: 0;
+            padding: 10px;
+            background: var(--background);
+            color: var(--text);
+            font: 14px/1.45 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         }
 
-        .title> :first-child {
-            flex: 1;
-        }
-
-        .error {
-            background-color: var(--error-background);
-            color: var(--error-text);
-            border-radius: 0.5em;
-            box-shadow: 1.2px 1.2px 1.8px rgba(0 0 0 / 4%), 4px 4px 4px rgba(0 0 0 / 7%);
-            margin-bottom: 1em;
-            padding: 1em;
-        }
-
-        .error * {
+        h1, h2, p, pre {
             margin: 0;
         }
 
-        .email {
-            border: 1px solid var(--borders);
-            border-radius: 0.5em;
-            box-shadow: 1.2px 1.2px 1.8px rgba(0 0 0 / 4%), 4px 4px 4px rgba(0 0 0 / 7%);
-            margin-bottom: 1em;
+        button, input {
+            color: inherit;
+            font: inherit;
         }
 
-        .email-inner {
-            padding: 1em;
+        button {
+            cursor: pointer;
         }
 
-        .email p {
-            margin: 0.1em;
+        svg {
+            flex: none;
+            width: 17px;
+            height: 17px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
-        .email p:first-of-type {
-            font-size: 125%;
-            margin-top: 0;
-            margin-bottom: 0.25em;
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
         }
 
-        .email button:first-of-type {
-            margin-top: 0.5em;
+        .muted {
+            color: var(--muted);
         }
 
-        .email-text,
-        .email-html,
-        .email-source {
-            margin-top: 0.75em;
+        .truncate {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        .email-text, .email-source {
-            white-space: pre-line;
-            border: 1px solid var(--borders);
-            border-radius: 0.5em;
-            padding: 20px;
-            background: var(--background-inset);
+        .avatar {
+            display: flex;
+            flex: none;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: var(--avatar-background);
+            color: var(--avatar-text);
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
         }
 
-        .email-source {
-            font-family: 'Consolas', monospace;
+        .avatar[data-tone='0'] {
+            --avatar-background: #e3e4fd;
+            --avatar-text: #4338ca;
         }
 
-        .email-html iframe {
+        .avatar[data-tone='1'] {
+            --avatar-background: #d3f1ea;
+            --avatar-text: #0b5f58;
+        }
+
+        .avatar[data-tone='2'] {
+            --avatar-background: #d5dce7;
+            --avatar-text: #3d4a5e;
+        }
+
+        .avatar[data-tone='3'] {
+            --avatar-background: #fde4d3;
+            --avatar-text: #a0340a;
+        }
+
+        .avatar[data-tone='4'] {
+            --avatar-background: #fbdce9;
+            --avatar-text: #a8154f;
+        }
+
+        [data-theme='dark'] .avatar[data-tone='0'] {
+            --avatar-background: #34377a;
+            --avatar-text: #d9dbff;
+        }
+
+        [data-theme='dark'] .avatar[data-tone='1'] {
+            --avatar-background: #1d4a45;
+            --avatar-text: #b9f0e4;
+        }
+
+        [data-theme='dark'] .avatar[data-tone='2'] {
+            --avatar-background: #3b4656;
+            --avatar-text: #dbe4f0;
+        }
+
+        [data-theme='dark'] .avatar[data-tone='3'] {
+            --avatar-background: #5e3420;
+            --avatar-text: #ffd9c0;
+        }
+
+        [data-theme='dark'] .avatar[data-tone='4'] {
+            --avatar-background: #5a2741;
+            --avatar-text: #ffcfe2;
+        }
+
+        .sidebar {
+            display: flex;
+            flex: none;
+            flex-direction: column;
+            width: clamp(290px, 34vw, 430px);
+        }
+
+        .sidebar header {
+            display: flex;
+            flex: none;
+            align-items: center;
+            gap: 2px;
+            padding: 6px 4px 10px 12px;
+        }
+
+        h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -.02em;
+            white-space: nowrap;
+        }
+
+        #count {
+            margin: 0 auto 0 10px;
+            white-space: nowrap;
+        }
+
+        .icon-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .icon-button:hover {
+            background: var(--well);
+            color: var(--text);
+        }
+
+        .search {
+            position: relative;
+            flex: none;
+            margin: 0 4px 10px;
+        }
+
+        .search svg {
+            position: absolute;
+            top: calc(50% - 8px);
+            left: 13px;
+            color: var(--muted);
+            pointer-events: none;
+        }
+
+        .search input {
             width: 100%;
-            height: 700px;
-            border: 1px solid var(--borders);
-            border-radius: 0.5em;
+            height: 40px;
+            padding: 0 12px 0 40px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--well);
+        }
+
+        .search input::placeholder {
+            color: var(--muted);
+            opacity: 1;
+        }
+
+        .error {
+            flex: none;
+            margin: 0 4px 10px;
+            padding: 12px;
+            border-radius: 12px;
+            background: var(--error-background);
+            color: var(--error-text);
+        }
+
+        .scroll {
+            flex: 1;
+            min-height: 0;
+            padding: 2px 4px 10px;
+            overflow-y: auto;
         }
 
         .email {
-            animation-name: appear;
-            animation-duration: 1s;
+            display: flex;
+            gap: 12px;
+            width: 100%;
+            margin-bottom: 3px;
+            padding: 12px;
+            border: 0;
+            border-radius: 14px;
+            background: transparent;
+            text-align: left;
+        }
+
+        .email:hover {
+            background: var(--hover);
+        }
+
+        .email[aria-current='true'] {
+            background: var(--selected);
+            box-shadow: var(--selected-shadow);
+        }
+
+        .email-text {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .email-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 21px;
+        }
+
+        .email-line .truncate {
+            flex: 1;
+        }
+
+        .email-from {
+            font-weight: 500;
+        }
+
+        .email.unread .email-from {
+            font-weight: 700;
+        }
+
+        .email.unread .email-subject {
+            font-weight: 600;
+        }
+
+        .email time {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .email svg {
+            width: 15px;
+            height: 15px;
+            color: var(--muted);
+        }
+
+        .email-preview {
+            display: block;
+            min-height: 21px;
+        }
+
+        .unread-dot {
+            display: none;
+            flex: none;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+
+        .email.unread .unread-dot {
+            display: block;
+        }
+
+        .notice {
+            padding: 24px 12px;
+        }
+
+        .notice code {
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .notice strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .notice a, .credits a {
+            color: var(--text);
+            text-underline-offset: 2px;
+        }
+
+        .credits {
+            flex: none;
+            padding: 10px 16px 8px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .reader {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            min-width: 0;
+            border-radius: 18px;
+            background: var(--pane);
+            box-shadow: var(--pane-shadow);
             overflow: hidden;
         }
 
-        @keyframes appear {
-            0% {
-                max-height: 0;
-                margin-bottom: 0;
-                background: var(--background-inset);
+        .placeholder {
+            margin: auto;
+            padding: 40px;
+        }
+
+        #email {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .email-header {
+            display: flex;
+            flex: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 14px;
+            max-height: 45%;
+            padding: 24px 28px 18px;
+            overflow-y: auto;
+        }
+
+        .email-header .avatar {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            font-size: 16px;
+        }
+
+        .email-summary {
+            flex: 1 1 240px;
+            min-width: 0;
+        }
+
+        h2 {
+            margin-bottom: 3px;
+            font-size: 23px;
+            font-weight: 700;
+            letter-spacing: -.025em;
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+        }
+
+        .addresses {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0 16px;
+            overflow-wrap: anywhere;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .action {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 260px;
+            height: 40px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--well);
+            color: var(--text);
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .action:hover {
+            background: var(--well-hover);
+        }
+
+        #back {
+            display: none;
+        }
+
+        .views {
+            display: flex;
+            flex: none;
+            align-self: flex-start;
+            gap: 2px;
+            margin: 0 28px 18px;
+            padding: 4px;
+            border-radius: 12px;
+            background: var(--well);
+        }
+
+        .views button {
+            height: 32px;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            font-weight: 600;
+        }
+
+        .views button[aria-pressed='true'] {
+            background: var(--raised);
+        }
+
+        #body {
+            flex: 1;
+            min-height: 0;
+            border-top: 1px solid var(--border);
+            overflow: auto;
+        }
+
+        #body iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #fff;
+        }
+
+        #body pre {
+            padding: 28px;
+            font: inherit;
+            font-size: 15px;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        #body pre.source {
+            font-family: ui-monospace, Consolas, monospace;
+            font-size: 13px;
+        }
+
+        #body dl {
+            display: grid;
+            grid-template-columns: fit-content(40%) minmax(0, 1fr);
+            gap: 10px 24px;
+            margin: 0;
+            padding: 24px 28px;
+            overflow-wrap: anywhere;
+        }
+
+        #body dt {
+            color: var(--muted);
+        }
+
+        #body dd {
+            margin: 0;
+        }
+
+        /* Tablets keep both panes, with less padding around the email. */
+        @media (max-width: 1100px) {
+            .email-header {
+                padding: 18px 20px 14px;
             }
 
-            10% {
-                margin-bottom: 1rem;
+            .email-header .avatar {
+                display: none;
             }
 
-            100% {
-                max-height: 100vh;
-                background: var(--background);
+            h2 {
+                font-size: 20px;
+            }
+
+            .views {
+                margin: 0 20px 14px;
+            }
+
+            #body pre, #body dl {
+                padding: 20px;
+            }
+        }
+
+        /* Phones, in either orientation, show the list or the email. */
+        @media (max-width: 700px), (max-height: 500px) {
+            body {
+                padding:
+                    env(safe-area-inset-top)
+                    env(safe-area-inset-right)
+                    env(safe-area-inset-bottom)
+                    env(safe-area-inset-left);
+            }
+
+            .sidebar {
+                width: 100%;
+                padding: 6px 8px 0;
+            }
+
+            .reader {
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            .reader, .is-reading .sidebar {
+                display: none;
+            }
+
+            .is-reading .reader, #back {
+                display: flex;
+            }
+
+            /* The whole email scrolls so a long header cannot squeeze out its content. */
+            #email {
+                overflow-y: auto;
+            }
+
+            .email-header {
+                max-height: none;
+                padding: 12px 16px;
+                overflow-y: visible;
+            }
+
+            .email-summary {
+                flex-basis: 100%;
+            }
+
+            .views {
+                margin: 0 16px 12px;
+            }
+
+            #body {
+                flex: 1 0 auto;
+                height: 70vh;
+            }
+
+            .views button {
+                padding: 0 11px;
+            }
+
+            #body pre, #body dl {
+                padding: 20px 16px;
+            }
+
+            #body dl {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 2px;
+            }
+
+            #body dd {
+                margin-bottom: 12px;
+            }
+        }
+
+        /* Fingers need bigger targets, and iOS zooms in on inputs with text under 16px. */
+        @media (pointer: coarse) {
+            .icon-button, .action, .search input, .views button {
+                height: 44px;
+            }
+
+            .icon-button {
+                width: 44px;
+            }
+
+            .search input {
+                font-size: 16px;
+            }
+
+            .credits a {
+                display: inline-block;
+                padding: 4px 0;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="title">
-        <h1>aws-ses-v2-local viewer</h1>
-        <button onclick="changeTheme()">Change theme</button>
-        &nbsp;
-        <button onclick="clearStore()">Clear</button>
-    </div>
-    <noscript>
-        <div class="error">
-            <h2>Error: You need JavaScript enabled for this page to work.</h2>
+    <nav class="sidebar" aria-label="Emails">
+        <header>
+            <h1>SES Local Inbox</h1>
+            <span id="count" class="muted" role="status"></span>
+            <button id="theme" class="icon-button" type="button" aria-label="Switch theme" title="Switch theme">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18"/></svg>
+            </button>
+            <button id="clear" class="icon-button" type="button" aria-label="Clear all emails" title="Clear all emails">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+            </button>
+        </header>
+        <div class="search">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg>
+            <input id="search" type="search" aria-label="Search emails" placeholder="Search emails" autocomplete="off">
         </div>
-    </noscript>
-    <div class="error" id="error" style="display: none"></div>
-    <div id="content"></div>
-    <p>Emails will appear above automatically.</p>
-    <p>You can also access this data directly from the API yourself at <a href="/store"><code>GET /store</code></a>.</p>
-    <p>aws-ses-v2-local is made by Adam Jones. <a href="https://github.com/domdomegg/aws-ses-v2-local" target="_blank">
-            View the documentation, code and discussions on GitHub</a>.
-    </p>
+        <p id="error" class="error" role="alert" hidden></p>
+        <div class="scroll">
+            <noscript><p class="notice">You need JavaScript enabled for this page to work.</p></noscript>
+            <div id="list"></div>
+            <p id="empty" class="notice muted" hidden>
+                <strong>No emails yet</strong><br>
+                Point your SES client at <code id="endpoint"></code> and sent emails will appear here. You can also read
+                them as JSON from <a href="/store">/store</a>.
+            </p>
+            <p id="no-matches" class="notice muted" hidden>No emails match that search.</p>
+        </div>
+        <footer class="credits muted">
+            <p>
+                Original project:
+                <a href="https://github.com/domdomegg/aws-ses-v2-local" target="_blank" rel="noopener">aws-ses-v2-local</a>
+                by Adam Jones
+            </p>
+            <p>
+                This fork:
+                <a href="https://github.com/jaseeey/ses-local-inbox" target="_blank" rel="noopener">jaseeey/ses-local-inbox</a>
+            </p>
+        </footer>
+    </nav>
+    <main class="reader">
+        <p id="placeholder" class="placeholder muted">Select an email to read it.</p>
+        <article id="email" hidden>
+            <div class="email-header">
+                <button id="back" class="action" type="button">Back to inbox</button>
+                <span id="avatar" class="avatar" aria-hidden="true"></span>
+                <div class="email-summary">
+                    <h2 id="subject"></h2>
+                    <div id="addresses" class="addresses muted"></div>
+                </div>
+                <div class="actions">
+                    <div id="attachments" class="actions"></div>
+                    <button id="download" class="action" type="button" title="Download as .eml">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+                        Download
+                    </button>
+                </div>
+            </div>
+            <div id="views" class="views" role="group" aria-label="View as"></div>
+            <div id="body"></div>
+        </article>
+    </main>
+    <template id="email-template">
+        <button class="email unread" type="button">
+            <span class="avatar" aria-hidden="true"></span>
+            <span class="email-text">
+                <span class="email-line">
+                    <span class="email-from truncate"></span>
+                    <svg class="email-clip" role="img" aria-label="Has attachments" viewBox="0 0 24 24">
+                        <path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.5 8.5a1.7 1.7 0 0 1-2.5-2.5L14.5 7.5"/>
+                    </svg>
+                    <time></time>
+                </span>
+                <span class="email-line">
+                    <span class="email-subject truncate"></span>
+                    <span class="unread-dot" role="img" aria-label="Unread"></span>
+                </span>
+                <span class="email-preview truncate muted"></span>
+            </span>
+        </button>
+    </template>
     <script>
-        const toggle = (id) => {
-            const elem = document.getElementById(id)
-            if (elem.style.display !== 'none') {
-                elem.style.display = 'none'
-            } else {
-                elem.style.display = ''
-            }
-        }
-
-        const pForEscape = document.createElement('p')
-        const escape = (s) => {
-            pForEscape.innerText = s;
-            return pForEscape.innerHTML;
-        }
-
-        const makeBlob = (type, content) => {
-            return URL.createObjectURL(new Blob([Uint8Array.from(atob(content), c => c.charCodeAt(0))], { type }))
-        }
-
-        const seenEmails = {}
+        const POLL_INTERVAL_MS = 1000;
+        const AVATAR_TONES = 5; // Matches the data-tone styles.
+        const byId = id => document.getElementById(id);
+        const entries = new Map(); // Keyed by messageId, oldest first.
+        const readIds = new Set(JSON.parse(sessionStorage.getItem('read') ?? '[]'));
         let lastEmailTimestamp = 0;
+        let openId = null;
+        let attachmentUrls = [];
 
-        const refreshEmails = async () => {
-            let res;
+        byId('endpoint').textContent = location.origin;
+        byId('theme').addEventListener('click', switchTheme);
+        byId('clear').addEventListener('click', clearStore);
+        byId('search').addEventListener('input', updateList);
+        byId('download').addEventListener('click', downloadEmail);
+        byId('back').addEventListener('click', closeEmail);
+        document.addEventListener('keydown', moveWithArrows);
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', followSystemTheme);
+
+        async function poll() {
+            await refreshEmails();
+            setTimeout(poll, POLL_INTERVAL_MS);
+        }
+
+        async function refreshEmails() {
+            let store;
             try {
-                res = await fetch(`/store?since=${lastEmailTimestamp}`)
-                clearError()
+                const res = await fetch(`/store?since=${lastEmailTimestamp}`);
+                store = await res.json();
             } catch (err) {
-                showError('Couldn\'t fetch new emails.', 'You should check the server is still running. We\'ll automatically reconnect when it comes back online. See the browser console for more details.')
-                console.error(err)
+                console.error(err);
+                showError('Can\'t reach the server. Check it is still running. This page will reconnect by itself.');
                 return;
             }
-            const store = await res.json()
-
             try {
-                const newEmails = store.emails.filter(e => !seenEmails[e.messageId])
-
-                newEmails.forEach(e => {
-                    seenEmails[e.messageId] = true;
-                    lastEmailTimestamp = e.at;
-
-                    const node = document.createElement('div')
-                    node.className = 'email'
-                    node.innerHTML = `<div class="email-inner">
-                    <p><b>Subject:</b> ${escape(e.subject)}</p>
-                    <p><b>At:</b> ${new Date(e.at * 1000)}</p>
-                    <p><b>From:</b> ${escape(e.from)}</p>
-                    ${e.destination.to.length ? `<p><b>To:</b> ${escape(e.destination.to.join(', '))}</p>` : ''}
-                    ${e.destination.cc.length ? `<p><b>Cc:</b> ${escape(e.destination.cc.join(', '))}</p>` : ''}
-                    ${e.destination.bcc.length ? `<p><b>Bcc:</b> ${escape(e.destination.bcc.join(', '))}</p>` : ''}
-                    ${e.replyTo.length ? `<p><b>Reply to:</b> ${escape(e.replyTo.join(', '))}</p>` : ''}
-                    ${e.attachments.length ? `<p><b>Attachments:</b> ${e.attachments.map(a => '<a href="' + makeBlob(a.contentType, a.content) + '">' + (escape(a.filename) ?? "(untitled)") + '</a>').join(', ')}</p>` : ''}
-                    
-                    ${e.body.text ? `<button onclick="toggle('${e.messageId}-text')">Toggle text view</button>` : ''}
-                    ${e.body.html ? `<button onclick="toggle('${e.messageId}-html')">Toggle HTML view</button>` : ''}
-                    ${e.body.html ? `<button onclick="toggle('${e.messageId}-source')">Toggle HTML source view</button>` : ''}
-                    <button onclick="downloadEmail('${e.messageId}')">Email Download</button>
-                    
-                    ${e.body.text ? `<div class="email-text" id="${e.messageId}-text" style="display: none">${escape(e.body.text)}</div>` : ''}
-                    ${e.body.html ? `<div class="email-html" id="${e.messageId}-html" style="display: none"><iframe id="${e.messageId}-html-iframe" src="javascript:void(0);"></iframe></div>` : ''}
-                    ${e.body.html ? `<div class="email-source" id="${e.messageId}-source" style="display: none">${escape(e.body.html)}</div>` : ''}
-                    </div>`
-
-                    document.getElementById('content').prepend(node)
-
-                    if (e.body.html) {
-                        const iframe = document.getElementById(`${e.messageId}-html-iframe`);
-                        const iframeDoc = (iframe.contentDocument || iframe.contentWindow.document);
-                        iframeDoc.body.innerHTML = e.body.html;
-                    }
-                })
+                store.emails.filter(email => !entries.has(email.messageId)).forEach(addEmail);
+                showError('');
             } catch (err) {
-                showError('Failed to render emails.', 'Something went wrong trying to display the emails. This is probably a bug or missing feature in aws-ses-v2-local so you might want to raise an issue or PR. See the browser console for more details.')
-                console.error(err)
+                console.error(err);
+                showError('Some emails could not be displayed. See the browser console for details.');
             }
+            updateList();
         }
 
-        const showError = (title, description) => {
-            const elem = document.getElementById('error');
-            elem.innerHTML = `<h2>Error: ${title}</h2>${description ? `<p>${description}</p>` : ''}`
-            elem.style.display = '';
+        function addEmail(email) {
+            const text = email.body.text || htmlToText(email.body.html ?? '');
+            const preview = text.replace(/\s+/g, ' ').trim();
+            const { to, cc, bcc } = email.destination;
+            const row = byId('email-template').content.firstElementChild.cloneNode(true);
+            const sentAt = new Date(email.at * 1000);
+            showAvatar(row.querySelector('.avatar'), email.from);
+            row.querySelector('.email-from').textContent = displayName(email.from);
+            row.querySelector('.email-subject').textContent = email.subject || '(no subject)';
+            row.querySelector('.email-preview').textContent = preview.slice(0, 200);
+            row.querySelector('.email-clip').toggleAttribute('hidden', !email.attachments.length);
+            row.querySelector('time').textContent = shortTime(sentAt);
+            row.querySelector('time').dateTime = sentAt.toISOString();
+            row.classList.toggle('unread', !readIds.has(email.messageId));
+            row.addEventListener('click', () => openEmail(email.messageId));
+            const searchText = [email.from, ...to, ...cc, ...bcc, email.subject, preview].join('\n').toLowerCase();
+            entries.set(email.messageId, { email, row, searchText });
+            byId('list').prepend(row);
+            lastEmailTimestamp = email.at;
         }
 
-        const clearError = () => {
-            document.getElementById('error').style.display = 'none';
+        function htmlToText(html) {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            doc.querySelectorAll('style, script, title').forEach(node => node.remove());
+            doc.querySelectorAll('br, div, h1, h2, h3, h4, h5, h6, li, p, td').forEach(node => node.after(' '));
+            return doc.body.textContent;
         }
 
-        const getTheme = () => {
-            const fromLocalStorage = localStorage.getItem('theme')
-            if (fromLocalStorage === 'light' || fromLocalStorage === 'dark') return fromLocalStorage
-
-            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                return 'dark'
+        function shortTime(date) {
+            if (date.toDateString() === new Date().toDateString()) {
+                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             }
-
-            return 'light'
+            return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
         }
 
-        const changeTheme = () => {
-            const newTheme = theme === 'light' ? 'dark' : 'light';
-            theme = newTheme
+        function openEmail(messageId) {
+            const { email, row } = entries.get(messageId);
+            entries.get(openId)?.row.removeAttribute('aria-current');
+            openId = messageId;
+            row.setAttribute('aria-current', 'true');
+            row.classList.remove('unread');
+            readIds.add(messageId);
+            sessionStorage.setItem('read', JSON.stringify([...readIds]));
+            byId('subject').textContent = email.subject || '(no subject)';
+            showAvatar(byId('avatar'), email.from);
+            showAddresses(email);
+            showAttachments(email.attachments);
+            showViews(email);
+            byId('placeholder').hidden = true;
+            byId('email').hidden = false;
+            document.body.classList.add('is-reading');
+            if (byId('back').offsetParent) {
+                byId('back').focus();
+            }
+            updateList();
+        }
 
-            const themeChangeClass = `theme-change-${Date.now()}`
-            document.documentElement.classList.add(themeChangeClass)
+        function showAvatar(avatar, from) {
+            const [first, second] = displayName(from).split('@')[0].split(/[\s._+-]+/).filter(Boolean);
+            const initials = second ? [[...first][0], [...second][0]] : [...first ?? '?'].slice(0, 2);
+            const hash = [...from].reduce((total, char) => (total * 41 + char.codePointAt(0)) % 9973, 0);
+            avatar.textContent = initials.join('');
+            avatar.dataset.tone = hash % AVATAR_TONES;
+        }
 
-            document.documentElement.setAttribute('data-theme', theme)
+        function displayName(address) {
+            return address.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] ?? address;
+        }
+
+        function showAddresses({ from, destination, replyTo, at }) {
+            const fields = [
+                ['From', [from]],
+                ['To', destination.to],
+                ['Cc', destination.cc],
+                ['Bcc', destination.bcc],
+                ['Reply to', replyTo]
+            ];
+            const labels = fields
+                .filter(([, addresses]) => addresses.length)
+                .map(([label, addresses]) => `${label} ${addresses.join(', ')}`);
+            byId('addresses').replaceChildren(...[...labels, new Date(at * 1000).toLocaleString()].map(label => {
+                const span = document.createElement('span');
+                span.textContent = label;
+                return span;
+            }));
+        }
+
+        function showAttachments(attachments) {
+            attachmentUrls.forEach(url => URL.revokeObjectURL(url));
+            attachmentUrls = [];
+            byId('attachments').hidden = !attachments.length;
+            byId('attachments').replaceChildren(...attachments.map(({ content, contentType, filename }) => {
+                const bytes = Uint8Array.from(atob(content), char => char.charCodeAt(0));
+                const link = document.createElement('a');
+                const name = document.createElement('span');
+                link.className = 'action';
+                link.href = URL.createObjectURL(new Blob([bytes], { type: contentType }));
+                link.download = filename || 'untitled';
+                link.title = `Download ${link.download}`;
+                name.className = 'truncate';
+                name.textContent = link.download;
+                link.append(document.querySelector('#email-template').content.querySelector('svg').cloneNode(true), name);
+                link.firstChild.setAttribute('aria-label', 'Attachment');
+                attachmentUrls.push(link.href);
+                return link;
+            }));
+        }
+
+        function showViews(email) {
+            const { html, text } = email.body;
+            const views = [
+                html && ['HTML', () => createHtmlView(html)],
+                (text || !html) && ['Text', () => createTextView(text || 'This email has no body.')],
+                html && ['Source', () => createTextView(html, 'source')],
+                ['Headers', () => createHeadersView(listHeaders(email))]
+            ].filter(Boolean);
+            byId('views').replaceChildren(...views.map(([label, createView]) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = label;
+                button.addEventListener('click', () => {
+                    [...byId('views').children].forEach(other => other.setAttribute('aria-pressed', other === button));
+                    byId('body').replaceChildren(createView());
+                });
+                return button;
+            }));
+            byId('views').firstElementChild.click();
+        }
+
+        function createHtmlView(html) {
+            const iframe = document.createElement('iframe');
+            iframe.title = 'Email content';
+            // Never add allow-scripts: with allow-same-origin it would let an email script this page.
+            iframe.sandbox = 'allow-same-origin allow-popups allow-popups-to-escape-sandbox';
+            iframe.addEventListener('load', () => {
+                iframe.contentDocument?.querySelectorAll('a[href]:not([href^="#"])').forEach(link => {
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                });
+            });
+            iframe.srcdoc = html;
+            return iframe;
+        }
+
+        function createTextView(text, className = '') {
+            const pre = document.createElement('pre');
+            pre.className = className;
+            pre.textContent = text;
+            return pre;
+        }
+
+        function createHeadersView(headers) {
+            const list = document.createElement('dl');
+            list.append(...headers.flatMap(({ name, value }) => {
+                const term = document.createElement('dt');
+                const description = document.createElement('dd');
+                term.textContent = name;
+                description.textContent = value;
+                return [term, description];
+            }));
+            return list;
+        }
+
+        function listHeaders({ rawHeaders, headers = [], from, destination, replyTo, subject }) {
+            if (rawHeaders) return rawHeaders;
+            const addresses = [
+                ['From', [from]],
+                ['To', destination.to],
+                ['Cc', destination.cc],
+                ['Bcc', destination.bcc],
+                ['Reply-To', replyTo]
+            ];
+            return [
+                ...addresses.filter(([, value]) => value.length).map(([name, value]) => ({ name, value: value.join(', ') })),
+                { name: 'Subject', value: subject },
+                ...headers
+            ];
+        }
+
+        function updateList() {
+            const query = byId('search').value.trim().toLowerCase();
+            const all = [...entries.values()];
+            all.forEach(({ row, searchText }) => {
+                row.hidden = !searchText.includes(query);
+            });
+            const unread = all.filter(({ email }) => !readIds.has(email.messageId)).length;
+            const count = unread ? `${unread} unread` : '';
+            if (byId('count').textContent !== count) {
+                byId('count').textContent = count;
+            }
+            byId('empty').hidden = all.length > 0;
+            byId('no-matches').hidden = !all.length || visibleRows().length > 0;
+        }
+
+        function closeEmail() {
+            document.body.classList.remove('is-reading');
+            entries.get(openId).row.focus();
+        }
+
+        function moveWithArrows(event) {
+            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+            if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            // Leave the arrow keys to scroll the email while it has focus.
+            if (event.target.closest('.reader')) return;
+            const rows = visibleRows();
+            const current = rows.indexOf(entries.get(openId)?.row);
+            const next = rows[current === -1 ? 0 : current + step];
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+            next.click();
+        }
+
+        function visibleRows() {
+            return [...byId('list').children].filter(row => !row.hidden);
+        }
+
+        function switchTheme() {
+            const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = theme;
             localStorage.setItem('theme', theme);
-
-            window.setTimeout(function () {
-                document.documentElement.classList.remove(themeChangeClass)
-            }, 500)
         }
 
-        const clearStore = async () => {
-            await fetch('/clear-store', { method: 'post' });
+        function followSystemTheme({ matches }) {
+            if (!localStorage.getItem('theme')) {
+                document.documentElement.dataset.theme = matches ? 'dark' : 'light';
+            }
+        }
+
+        async function clearStore() {
+            try {
+                await fetch('/clear-store', { method: 'post' });
+            } catch (err) {
+                console.error(err);
+                showError('Couldn\'t clear the emails. Check the server is still running.');
+                return;
+            }
+            sessionStorage.removeItem('read');
             location.reload();
         }
 
-        const downloadEmail = async (messageId) => {
-            let res;
-            try {
-                res = await fetch(`/get-emlContent?messageId=${messageId}`);
-            } catch (err) {
-                showError('Couldn\'t fetch required content for download.', 'The email may have been removed from store. See the browser console for more details.')
-                console.error(err)
-                return;
-            }
-            const emlContent = await res.json();
-
-            const a = document.createElement('a');
-            a.href = makeBlob('message/rfc822', btoa(String.fromCharCode.apply(null, emlContent.body.data)));
-            a.download = `${emlContent.fileName}.eml`;
-            a.click();
+        function showError(message) {
+            // Rewriting unchanged text would make screen readers repeat the alert on every poll.
+            if (byId('error').textContent === message) return;
+            byId('error').textContent = message;
+            byId('error').hidden = !message;
         }
 
-        let theme = getTheme()
-        document.documentElement.setAttribute('data-theme', theme);
+        async function downloadEmail() {
+            let eml;
+            try {
+                const res = await fetch(`/get-emlContent?messageId=${encodeURIComponent(openId)}`);
+                if (!res.ok) {
+                    throw new Error((await res.json()).message);
+                }
+                eml = await res.json();
+            } catch (err) {
+                console.error(err);
+                alert('Couldn\'t download this email. It may have been cleared from the server.');
+                return;
+            }
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([Uint8Array.from(eml.body.data)], { type: 'message/rfc822' }));
+            link.download = `${eml.fileName || 'email'}.eml`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), POLL_INTERVAL_MS);
+        }
 
-        refreshEmails()
-        setInterval(refreshEmails, 1000)
+        poll();
     </script>
 </body>
 

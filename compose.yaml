@@ -1,11 +1,11 @@
 services:
   aws-ses:
-    container_name: aws-ses-v2-local
-    hostname: aws-ses-v2-local
+    container_name: ses-local-inbox
+    hostname: ses-local-inbox
     build:
       context: .
     # Uncomment the line below to use the pre-built image instead of building it from the local build context
-    # image: ghcr.io/domdomegg/aws-ses-v2-local
+    # image: ghcr.io/jaseeey/ses-local-inbox
     pull_policy: always
     # See .env.example
     environment:
