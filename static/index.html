@@ -296,23 +296,28 @@
             overflow-y: auto;
         }
 
+        .email-row {
+            position: relative;
+            margin-bottom: 3px;
+        }
+
         .email {
             display: flex;
             gap: 12px;
             width: 100%;
-            margin-bottom: 3px;
             padding: 12px;
             border: 0;
             border-radius: 14px;
             background: transparent;
             text-align: left;
+            transition: background-color .15s;
         }
 
-        .email:hover {
+        .email-row:hover .email {
             background: var(--hover);
         }
 
-        .email[aria-current='true'] {
+        .email-row .email[aria-current='true'] {
             background: var(--selected);
             box-shadow: var(--selected-shadow);
         }
@@ -348,6 +353,7 @@
         .email time {
             color: var(--muted);
             font-size: 13px;
+            transition: opacity .15s;
         }
 
         .email svg {
@@ -372,6 +378,49 @@
 
         .email.unread .unread-dot {
             display: block;
+        }
+
+        /* Takes the place of the time while the row is hovered or the icon has keyboard focus. */
+        .email-delete {
+            display: flex;
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--muted);
+            opacity: 0;
+            transition: opacity .15s, background-color .15s;
+        }
+
+        .email-delete:hover {
+            background: var(--well-hover);
+            color: var(--text);
+        }
+
+        .email-row:hover .email-delete, .email-delete:focus-visible {
+            opacity: 1;
+        }
+
+        .email-row:hover time, .email-row:has(.email-delete:focus-visible) time {
+            opacity: 0;
+        }
+
+        /* Without hover the icon would be invisible but tappable. The open email has its own Delete button. */
+        @media (hover: none) {
+            .email-delete {
+                display: none;
+            }
+
+            .email-row:hover time {
+                opacity: 1;
+            }
         }
 
         .notice {
@@ -414,6 +463,16 @@
         .placeholder {
             margin: auto;
             padding: 40px;
+        }
+
+        #placeholder, #email {
+            animation: fade-in .2s ease-out;
+        }
+
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+            }
         }
 
         #email {
@@ -655,6 +714,13 @@
             }
         }
 
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
         /* Fingers need bigger targets, and iOS zooms in on inputs with text under 16px. */
         @media (pointer: coarse) {
             .icon-button, .action, .search input, .views button {
@@ -741,6 +807,10 @@
                         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
                         Download
                     </button>
+                    <button id="delete" class="action" type="button">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+                        Delete
+                    </button>
                 </div>
             </div>
             <div id="views" class="views" role="group" aria-label="View as"></div>
@@ -748,23 +818,28 @@
         </article>
     </main>
     <template id="email-template">
-        <button class="email unread" type="button">
-            <span class="avatar" aria-hidden="true"></span>
-            <span class="email-text">
-                <span class="email-line">
-                    <span class="email-from truncate"></span>
-                    <svg class="email-clip" role="img" aria-label="Has attachments" viewBox="0 0 24 24">
-                        <path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.5 8.5a1.7 1.7 0 0 1-2.5-2.5L14.5 7.5"/>
-                    </svg>
-                    <time></time>
+        <div class="email-row">
+            <button class="email unread" type="button">
+                <span class="avatar" aria-hidden="true"></span>
+                <span class="email-text">
+                    <span class="email-line">
+                        <span class="email-from truncate"></span>
+                        <svg class="email-clip" role="img" aria-label="Has attachments" viewBox="0 0 24 24">
+                            <path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.5 8.5a1.7 1.7 0 0 1-2.5-2.5L14.5 7.5"/>
+                        </svg>
+                        <time></time>
+                    </span>
+                    <span class="email-line">
+                        <span class="email-subject truncate"></span>
+                        <span class="unread-dot" role="img" aria-label="Unread"></span>
+                    </span>
+                    <span class="email-preview truncate muted"></span>
                 </span>
-                <span class="email-line">
-                    <span class="email-subject truncate"></span>
-                    <span class="unread-dot" role="img" aria-label="Unread"></span>
-                </span>
-                <span class="email-preview truncate muted"></span>
-            </span>
-        </button>
+            </button>
+            <button class="email-delete" type="button" title="Delete">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+            </button>
+        </div>
     </template>
     <script>
         const POLL_INTERVAL_MS = 1000;
@@ -772,6 +847,7 @@
         const AVATAR_TONES = 5; // Matches the data-tone styles.
         const byId = id => document.getElementById(id);
         const entries = new Map(); // Keyed by messageId, oldest first.
+        const deletedIds = new Set();
         const readIds = new Set(JSON.parse(sessionStorage.getItem('read') ?? '[]'));
         let lastEmailTimestamp = 0;
         let openId = null;
@@ -782,7 +858,8 @@
         byId('clear').addEventListener('click', clearStore);
         byId('search').addEventListener('input', updateList);
         byId('download').addEventListener('click', downloadEmail);
-        byId('back').addEventListener('click', closeEmail);
+        byId('delete').addEventListener('click', () => deleteEmail(openId));
+        byId('back').addEventListener('click', returnToList);
         document.addEventListener('keydown', moveWithArrows);
 
         async function poll() {
@@ -801,7 +878,7 @@
                 return;
             }
             try {
-                store.emails.filter(email => !entries.has(email.messageId)).forEach(addEmail);
+                store.emails.filter(isNewEmail).forEach(addEmail);
                 showError('');
             } catch (err) {
                 console.error(err);
@@ -810,11 +887,17 @@
             updateList();
         }
 
+        function isNewEmail({ messageId }) {
+            // A poll already under way when an email is deleted can still return it.
+            return !entries.has(messageId) && !deletedIds.has(messageId);
+        }
+
         function addEmail(email) {
             const text = email.body.text || htmlToText(email.body.html ?? '');
             const preview = text.replace(/\s+/g, ' ').trim();
             const { to, cc, bcc } = email.destination;
             const row = byId('email-template').content.firstElementChild.cloneNode(true);
+            const button = row.querySelector('.email');
             const sentAt = new Date(email.at * 1000);
             showAvatar(row.querySelector('.avatar'), email.from);
             row.querySelector('.email-from').textContent = displayName(email.from);
@@ -823,10 +906,12 @@
             row.querySelector('.email-clip').toggleAttribute('hidden', !email.attachments.length);
             row.querySelector('time').textContent = shortTime(sentAt);
             row.querySelector('time').dateTime = sentAt.toISOString();
-            row.classList.toggle('unread', !readIds.has(email.messageId));
-            row.addEventListener('click', () => openEmail(email.messageId));
+            button.classList.toggle('unread', !readIds.has(email.messageId));
+            button.addEventListener('click', () => openEmail(email.messageId));
+            row.querySelector('.email-delete').setAttribute('aria-label', `Delete ${email.subject || '(no subject)'}`);
+            row.querySelector('.email-delete').addEventListener('click', () => deleteEmail(email.messageId));
             const searchText = [email.from, ...to, ...cc, ...bcc, email.subject, preview].join('\n').toLowerCase();
-            entries.set(email.messageId, { email, row, searchText });
+            entries.set(email.messageId, { email, row, button, searchText });
             byId('list').prepend(row);
             lastEmailTimestamp = email.at;
         }
@@ -846,11 +931,11 @@
         }
 
         function openEmail(messageId) {
-            const { email, row } = entries.get(messageId);
-            entries.get(openId)?.row.removeAttribute('aria-current');
+            const { email, button } = entries.get(messageId);
+            entries.get(openId)?.button.removeAttribute('aria-current');
             openId = messageId;
-            row.setAttribute('aria-current', 'true');
-            row.classList.remove('unread');
+            button.setAttribute('aria-current', 'true');
+            button.classList.remove('unread');
             readIds.add(messageId);
             sessionStorage.setItem('read', JSON.stringify([...readIds]));
             byId('subject').textContent = email.subject || '(no subject)';
@@ -989,6 +1074,53 @@
             ];
         }
 
+        async function deleteEmail(messageId) {
+            try {
+                const res = await fetch(`/store/${encodeURIComponent(messageId)}`, { method: 'delete' });
+                // A 404 means it is already gone, which is the result we want.
+                if (!res.ok && res.status !== 404) {
+                    throw new Error(`Unexpected status ${res.status}`);
+                }
+            } catch (err) {
+                console.error(err);
+                showError('Couldn\'t delete this email. Check the server is still running.');
+                return;
+            }
+            if (!entries.has(messageId)) return;
+            const { row } = entries.get(messageId);
+            const rows = visibleRows();
+            const neighbor = rows[rows.indexOf(row) + 1] ?? rows[rows.indexOf(row) - 1];
+            deletedIds.add(messageId);
+            entries.delete(messageId);
+            removeRow(row);
+            if (messageId === openId) {
+                closeEmail();
+            }
+            updateList();
+            (neighbor?.querySelector('.email') ?? byId('search')).focus();
+        }
+
+        async function removeRow(row) {
+            // Inert rows no longer count as visible, so everything else can treat this one as gone already.
+            row.inert = true;
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                row.style.overflow = 'hidden';
+                await row.animate([
+                    { height: `${row.offsetHeight}px`, opacity: 1 },
+                    { height: `${row.offsetHeight * 0.6}px`, opacity: 0, offset: 0.5 },
+                    { height: 0, marginBottom: 0, opacity: 0 }
+                ], { duration: 220, easing: 'ease-in-out', fill: 'forwards' }).finished;
+            }
+            row.remove();
+        }
+
+        function closeEmail() {
+            openId = null;
+            byId('email').hidden = true;
+            byId('placeholder').hidden = false;
+            document.body.classList.remove('is-reading');
+        }
+
         function updateList() {
             const query = byId('search').value.trim().toLowerCase();
             const all = [...entries.values()];
@@ -1004,9 +1136,9 @@
             byId('no-matches').hidden = !all.length || visibleRows().length > 0;
         }
 
-        function closeEmail() {
+        function returnToList() {
             document.body.classList.remove('is-reading');
-            entries.get(openId).row.focus();
+            entries.get(openId).button.focus();
         }
 
         function moveWithArrows(event) {
@@ -1016,7 +1148,7 @@
             if (event.target.closest('.reader')) return;
             const rows = visibleRows();
             const current = rows.indexOf(entries.get(openId)?.row);
-            const next = rows[current === -1 ? 0 : current + step];
+            const next = rows[current === -1 ? 0 : current + step]?.querySelector('.email');
             if (!next) return;
             event.preventDefault();
             next.focus();
@@ -1024,7 +1156,7 @@
         }
 
         function visibleRows() {
-            return [...byId('list').children].filter(row => !row.hidden);
+            return [...byId('list').children].filter(row => !row.hidden && !row.inert);
         }
 
         function switchTheme() {

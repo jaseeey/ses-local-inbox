@@ -54,6 +54,22 @@ export const saveEmail = (email: Email) => {
 	void sendEmailToSmtp(email);
 };
 
+/**
+ * Deletes one email from the store.
+ *
+ * @param {string} messageId - The message ID of the email to delete.
+ * @returns {boolean} - Whether the email was in the store.
+ */
+export const deleteEmail = (messageId: string): boolean => {
+	const index = store.emails.findIndex((e) => e.messageId === messageId);
+	if (index === -1) {
+		return false;
+	}
+
+	store.emails.splice(index, 1);
+	return true;
+};
+
 export const hasTemplate = (key: string) => store.templates.has(key);
 export const getTemplate = (key: string) => store.templates.get(key);
 export const setTemplate = (key: string, value: Template) => store.templates.set(key, value);

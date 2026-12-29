@@ -12,7 +12,7 @@ import v2GetAccount from './v2/getAccount';
 import v2ListEmailTemplates from './v2/listEmailTemplates';
 import v2SendEmail from './v2/sendEmail';
 import v2SendBulkEmail from './v2/sendBulkEmail';
-import {getStoreReadonly, clearStore} from './store';
+import {getStoreReadonly, clearStore, deleteEmail} from './store';
 import {createEmlContent} from './emlFile';
 import {sendV1Error, sendV2Error} from './errors';
 
@@ -74,6 +74,15 @@ const server = async (partialConfig: Partial<Config> = {}): Promise<Server> => {
 		}
 
 		res.status(200).send({templates, emails: emails.filter((e) => e.at >= since)});
+	});
+
+	app.delete('/store/:messageId', (req, res) => {
+		if (!deleteEmail(req.params.messageId)) {
+			res.status(404).send({message: 'Email not found within the store'});
+			return;
+		}
+
+		res.status(200).send({message: 'Email deleted'});
 	});
 
 	app.get('/health-check', (req, res) => {
