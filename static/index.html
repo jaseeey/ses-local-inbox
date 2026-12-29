@@ -45,6 +45,7 @@
             --selected: #fff;
             --selected-shadow: 0 1px 3px rgb(30 41 70 / 12%);
             --pane-shadow: 0 1px 4px rgb(30 41 70 / 10%);
+            --device-shadow: 0 1px 2px rgb(20 28 50 / 10%), 0 14px 34px rgb(20 28 50 / 16%);
             --text: #1a2133;
             --muted: #535e76;
             --border: #e4e8ef;
@@ -64,6 +65,7 @@
             --selected: #272d3a;
             --selected-shadow: none;
             --pane-shadow: none;
+            --device-shadow: 0 14px 34px rgb(0 0 0 / 30%);
             --text: #ebeef5;
             --muted: #a2abbe;
             --border: #2f3645;
@@ -551,18 +553,22 @@
             display: none;
         }
 
-        .views {
+        .toolbar {
             display: flex;
             flex: none;
-            align-self: flex-start;
-            gap: 2px;
+            justify-content: space-between;
             margin: 0 28px 18px;
+        }
+
+        .segments {
+            display: flex;
+            gap: 2px;
             padding: 4px;
             border-radius: 12px;
             background: var(--well);
         }
 
-        .views button {
+        .segments button {
             height: 32px;
             padding: 0 16px;
             border: 0;
@@ -571,7 +577,7 @@
             font-weight: 600;
         }
 
-        .views button[aria-pressed='true'] {
+        .segments button[aria-pressed='true'] {
             background: var(--raised);
         }
 
@@ -621,6 +627,49 @@
             margin: 0;
         }
 
+        #devices {
+            display: none;
+        }
+
+        /* Previewing other devices only makes sense on a computer, where there is room to spare. */
+        @media (min-width: 1101px) and (min-height: 501px) and (pointer: fine) {
+            #devices {
+                display: flex;
+            }
+
+            #body:has(iframe) {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: padding .25s ease-out, background-color .25s;
+            }
+
+            #body iframe {
+                flex: none;
+                transition: width .25s ease-out, height .25s ease-out, border-radius .25s ease-out, box-shadow .25s;
+            }
+
+            #body:has(iframe):not([data-device='desktop']) {
+                padding: 28px;
+                background: var(--background);
+            }
+
+            /* Heights shrink to fit short windows, and the email scrolls inside. */
+            #body[data-device='tablet'] iframe {
+                width: min(768px, 100%);
+                height: min(1024px, 100%);
+                border-radius: 22px;
+                box-shadow: var(--device-shadow);
+            }
+
+            #body[data-device='phone'] iframe {
+                width: 375px;
+                height: min(667px, 100%);
+                border-radius: 30px;
+                box-shadow: var(--device-shadow);
+            }
+        }
+
         /* Tablets keep both panes, with less padding around the email. */
         @media (max-width: 1100px) {
             .email-header {
@@ -635,7 +684,7 @@
                 font-size: 20px;
             }
 
-            .views {
+            .toolbar {
                 margin: 0 20px 14px;
             }
 
@@ -687,7 +736,7 @@
                 flex-basis: 100%;
             }
 
-            .views {
+            .toolbar {
                 margin: 0 16px 12px;
             }
 
@@ -696,7 +745,7 @@
                 height: 70vh;
             }
 
-            .views button {
+            .segments button {
                 padding: 0 11px;
             }
 
@@ -723,7 +772,7 @@
 
         /* Fingers need bigger targets, and iOS zooms in on inputs with text under 16px. */
         @media (pointer: coarse) {
-            .icon-button, .action, .search input, .views button {
+            .icon-button, .action, .search input, .segments button {
                 height: 44px;
             }
 
@@ -813,7 +862,14 @@
                     </button>
                 </div>
             </div>
-            <div id="views" class="views" role="group" aria-label="View as"></div>
+            <div class="toolbar">
+                <div id="views" class="segments" role="group" aria-label="View as"></div>
+                <div id="devices" class="segments" role="group" aria-label="Preview size">
+                    <button type="button" data-device="desktop" title="Full width">Desktop</button>
+                    <button type="button" data-device="tablet" title="Up to 768 × 1024 pixels">Tablet</button>
+                    <button type="button" data-device="phone" title="Up to 375 × 667 pixels">Phone</button>
+                </div>
+            </div>
             <div id="body"></div>
         </article>
     </main>
@@ -859,6 +915,7 @@
         byId('search').addEventListener('input', updateList);
         byId('download').addEventListener('click', downloadEmail);
         byId('delete').addEventListener('click', () => deleteEmail(openId));
+        byId('devices').addEventListener('click', event => showDevice(event.target.dataset.device));
         byId('back').addEventListener('click', returnToList);
         document.addEventListener('keydown', moveWithArrows);
 
@@ -953,7 +1010,7 @@
         }
 
         function showAvatar(avatar, from) {
-            const [first, second] = displayName(from).split('@')[0].split(/[\s._+-]+/).filter(Boolean);
+            const [first, second] = displayName(from).split('@')[0].split(/[^\p{L}\p{N}]+/u).filter(Boolean);
             const initials = second ? [[...first][0], [...second][0]] : [...first ?? '?'].slice(0, 2);
             const hash = [...from].reduce((total, char) => (total * 41 + char.codePointAt(0)) % 9973, 0);
             avatar.textContent = initials.join('');
@@ -1018,6 +1075,7 @@
                 button.addEventListener('click', () => {
                     [...byId('views').children].forEach(other => other.setAttribute('aria-pressed', other === button));
                     byId('body').replaceChildren(createView());
+                    byId('devices').hidden = label !== 'HTML';
                 });
                 return button;
             }));
@@ -1177,6 +1235,14 @@
             byId('theme').setAttribute('aria-label', label);
         }
 
+        function showDevice(device) {
+            if (!device) return;
+            byId('body').dataset.device = device;
+            [...byId('devices').children].forEach(button => {
+                button.setAttribute('aria-pressed', button.dataset.device === device);
+            });
+        }
+
         async function clearStore() {
             try {
                 await fetch('/clear-store', { method: 'post' });
@@ -1217,6 +1283,7 @@
         }
 
         labelThemeButton();
+        showDevice('desktop');
         poll();
     </script>
 </body>

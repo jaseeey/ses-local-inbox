@@ -31,6 +31,7 @@ This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-loc
 - Plain text and HTML emails
 - Accept and view attachments
 - View message headers
+- Preview HTML emails at desktop, tablet and phone sizes
 - Built in web inbox that updates live, with search, keyboard navigation, automatic, light and dark themes, and desktop, tablet and phone layouts
 - API access to emails at `GET /store`, and `DELETE /store/:messageId` to delete one
 - Health check endpoint at `GET /health-check`
