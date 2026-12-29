@@ -1,84 +1,90 @@
 # ses-local-inbox
 
-A local version of Amazon Simple Email Service (AWS SES) supporting both the [V1 API](https://docs.aws.amazon.com/ses/latest/APIReference/Welcome.html) and the [V2 API](https://docs.aws.amazon.com/ses/latest/APIReference-V2/Welcome.html). Currently focuses on the SendEmail and SendRawEmail endpoints.
+Test your app's emails without sending them. ses-local-inbox stands in for Amazon Simple Email Service (AWS SES) on your computer, accepts emails through the same V1 and V2 APIs, and shows them in a local web inbox.
 
-Are you using serverless-offline? You might be interested in [serverless-offline-ses-v2](https://github.com/domdomegg/serverless-offline-ses-v2).
+![The inbox in its light theme, with a list of emails beside an open HTML email](./branding/html-email.png)
 
-This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local) by Adam Jones, with a redesigned email viewer.
-
-![The inbox, with a list of emails beside an open HTML email](./branding/html-email.png)
-
-| Text emails | Dark theme |
+| Plain text email | Dark theme |
 | - | - |
-| ![The inbox showing a plain text email](./branding/text-email.png) | ![The inbox in its dark theme](./branding/dark-theme.png) |
+| ![A plain text email open in the inbox](./branding/text-email.png) | ![The inbox in its dark theme](./branding/dark-theme.png) |
+
+This is a fork of [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local) by [Adam Jones](https://github.com/domdomegg), who wrote the SES server it is built on. See [what this fork changes](#what-this-fork-changes).
+
+## Quick start
+
+The package is not on npm yet, so run it from source with a current LTS version of [Node.js](https://nodejs.org/):
+
+```sh
+git clone https://github.com/jaseeey/ses-local-inbox.git
+cd ses-local-inbox
+npm ci
+npm run build
+node dist/cli.js
+```
+
+Open [localhost:8005](http://localhost:8005), then [point your app at it](#connect-your-app). Emails are kept in memory, so they are gone when the server stops.
+
+## What this fork changes
+
+The SES APIs, templates and SMTP forwarding work as they do in the original. This fork adds:
+
+| | Original | This fork |
+| - | - | - |
+| **Layout** | One page of stacked emails | Email list beside a reading pane, with separate screens on phones |
+| **Finding emails** | Scrolling | Search, unread markers and arrow key navigation |
+| **Themes** | Light and dark | Automatic, light and dark |
+| **HTML emails** | Full width only | Desktop, tablet and phone previews, on computers |
+| **Headers** | Not shown | Headers view, with the original headers of raw emails |
+| **Deleting** | All emails at once | One email or all of them |
+| **Email scripts** | Not isolated from the page | Blocked by a sandbox |
+
+It also adds two things to the HTTP API: `DELETE /store/:messageId`, and a `rawHeaders` field on raw emails in `GET /store`.
+
+The command and package are called `ses-local-inbox`. Some API error messages still start with `aws-ses-v2-local`, which makes it easier to bring in changes from the original.
 
 ## Features
 
-- SES V1 SendEmail endpoint
-- SES V1 SendRawEmail endpoint
-- SES V2 SendEmail endpoint (both Simple, Raw and Template)
-- SES V2 sendBulkEmail endpoint
-- SES V2 createEmailTemplate endpoint
-- SES V2 getEmailTemplate endpoint
-- SES V2 listEmailTemplates endpoint
-- SES V2 updateEmailTemplate endpoint
-- SES V2 deleteEmailTemplate endpoint
-- SES V2 testRenderEmailTemplate endpoint (returns the rendered MIME message)
-- SES V2 getAccount endpoint (returns the content of the AWS_SES_ACCOUNT env variable)
-- Handlebars email templates (variables, `{{#each}}`, `{{#if}}`, dotted paths, and other built-in helpers), matching AWS SES's rendering — see [Email templates](#email-templates)
-- Realistic API responses, compatible with the AWS SDK (in JavaScript/TypeScript/Node.js, Java, Python, Go, C++, .NET, PHP, Ruby) and the AWS CLI
-- To, Cc, Bcc, ReplyTo and From addresses
-- Plain text and HTML emails
-- Accept and view attachments
-- View message headers
-- Preview HTML emails at desktop, tablet and phone sizes
-- Built in web inbox that updates live, with search, keyboard navigation, automatic, light and dark themes, and desktop, tablet and phone layouts
-- API access to emails at `GET /store`, and `DELETE /store/:messageId` to delete one
-- Health check endpoint at `GET /health-check`
-- Control it from the CLI, or import it as a library
-- TypeScript definitions
-- Emails can be forwarded to a SMTP server via the SMTP_TRANSPORT env variable
+**SES APIs**
 
-## Install
+| API | Operations |
+| - | - |
+| V1 | `SendEmail`, `SendRawEmail` |
+| V2 sending | `SendEmail` (simple, raw and template), `SendBulkEmail` |
+| V2 templates | `CreateEmailTemplate`, `GetEmailTemplate`, `ListEmailTemplates`, `UpdateEmailTemplate`, `DeleteEmailTemplate`, `TestRenderEmailTemplate` |
+| V2 account | `GetAccount` |
 
-```
-npm install ses-local-inbox
-```
+- Realistic responses that work with the AWS CLI and the AWS SDKs for JavaScript, Java, Python, Go, C++, .NET, PHP and Ruby
+- To, Cc, Bcc, Reply-To and From addresses, custom headers and attachments
+- [Handlebars templates](#email-templates), rendered the way SES renders them
+- Optional forwarding to a real SMTP server
 
-## Usage
+**Inbox**
 
-### Setting up ses-local-inbox
+- New emails appear as they are sent
+- HTML, plain text, source and header views
+- Attachment and `.eml` downloads
+- Works offline
 
-Run it as a command line tool (in your package.json scripts, or install it globally with `npm install -g ses-local-inbox`)
+**Running it**
 
-```
-ses-local-inbox
-```
+- Use it from the command line, as a Node.js library with TypeScript definitions, or in Docker
 
-Alternatively, you can import it and run it yourself (along with optional config for the port):
+## Connect your app
 
-```typescript
-import server from 'ses-local-inbox'
+Set the SES endpoint to `http://localhost:8005`. The region and credentials can be any text, but they must be present.
 
-server({ port: 8005 })
-console.log('ses-local-inbox: server up and running')
-```
+<details open>
+<summary>JavaScript: V2 API with AWS SDK v3 (recommended)</summary>
 
-### Setting up your application
-
-You can treat the server as an AWS SES endpoint. See the starter for your language:
-
-<details>
-<summary>JavaScript/TypeScript for the V2 API with the V3 SDK (recommended)</summary>
-
-```typescript
-import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2"
+```javascript
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 
 const ses = new SESv2Client({
     endpoint: 'http://localhost:8005',
-    region: 'ses-local-inbox',
+    region: 'local',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
 });
+
 await ses.send(new SendEmailCommand({
     FromEmailAddress: 'sender@example.com',
     Destination: { ToAddresses: ['receiver@example.com'] },
@@ -86,24 +92,25 @@ await ses.send(new SendEmailCommand({
         Simple: {
             Subject: { Data: 'This is the subject' },
             Body: { Text: { Data: 'This is the email contents' } },
-        }
+        },
     },
-}))
+}));
 ```
 
 </details>
 
 <details>
-<summary>JavaScript/TypeScript for the V1 API with the V3 SDK</summary>
+<summary>JavaScript: V1 API with AWS SDK v3</summary>
 
-```typescript
-import { SES, SendEmailCommand } from '@aws-sdk/client-ses'
+```javascript
+import { SES, SendEmailCommand } from '@aws-sdk/client-ses';
 
 const ses = new SES({
     endpoint: 'http://localhost:8005',
-    region: 'ses-local-inbox',
+    region: 'local',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
-})
+});
+
 await ses.send(new SendEmailCommand({
     Source: 'sender@example.com',
     Destination: { ToAddresses: ['receiver@example.com'] },
@@ -111,48 +118,50 @@ await ses.send(new SendEmailCommand({
         Subject: { Data: 'This is the subject' },
         Body: { Text: { Data: 'This is the email contents' } },
     },
-}))
+}));
 ```
 
 </details>
 
 <details>
-<summary>JavaScript/TypeScript for the V2 API with the V2 SDK</summary>
+<summary>JavaScript: V2 API with AWS SDK v2</summary>
 
-```typescript
-import AWS from 'aws-sdk'
+```javascript
+import AWS from 'aws-sdk';
 
 const ses = new AWS.SESV2({
     endpoint: 'http://localhost:8005',
-    region: 'ses-local-inbox',
+    region: 'local',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
-})
-ses.sendEmail({
+});
+
+await ses.sendEmail({
     FromEmailAddress: 'sender@example.com',
     Destination: { ToAddresses: ['receiver@example.com'] },
     Content: {
         Simple: {
             Subject: { Data: 'This is the subject' },
             Body: { Text: { Data: 'This is the email contents' } },
-        }
+        },
     },
-})
+}).promise();
 ```
 
 </details>
 
 <details>
-<summary>JavaScript/TypeScript with nodemailer for the V1 raw API with the V3 SDK</summary>
+<summary>JavaScript: Nodemailer 7 or later</summary>
 
-```typescript
-import * as aws from '@aws-sdk/client-ses'
+```javascript
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import nodemailer from 'nodemailer';
 
-const ses = new aws.SES({
+const sesClient = new SESv2Client({
     endpoint: 'http://localhost:8005',
-    region: 'ses-local-inbox',
+    region: 'local',
     credentials: { accessKeyId: 'ANY_STRING', secretAccessKey: 'ANY_STRING' },
-})
-const transporter = nodemailer.createTransport({ SES: { ses, aws } })
+});
+const transporter = nodemailer.createTransport({ SES: { sesClient, SendEmailCommand } });
 
 await transporter.sendMail({
     from: 'sender@example.com',
@@ -160,35 +169,88 @@ await transporter.sendMail({
     subject: 'This is the subject',
     text: 'This is the email contents',
     attachments: [{
-        filename: `some-file.pdf`,
-        contentType: 'application/pdf',
-        content: Buffer.from(pdfBytes),
+        filename: 'some-file.txt',
+        contentType: 'text/plain',
+        content: 'This is the attachment',
     }],
-})
+});
 ```
 
 </details>
 
-Using another language or version? Submit a PR to update this list :)
+Using the Serverless Framework? Adam Jones also maintains [serverless-offline-ses-v2](https://github.com/domdomegg/serverless-offline-ses-v2).
 
-### Email templates
+## Configuration
 
-Templates created with `createEmailTemplate` are rendered with [Handlebars](https://handlebarsjs.com/), the same engine AWS SES uses. This supports variables (`{{name}}`), dotted paths (`{{user.name}}`), `{{#each}}`, `{{#if}}`/`{{#unless}}`, and the other built-in helpers. As on real SES, values are **not** HTML-escaped — escape untrusted input yourself before putting it in the template data.
+| Command line option | Default | Purpose |
+| - | - | - |
+| `--port` | `8005` | Port to listen on |
+| `--host` | `::` | Address to listen on. The default accepts connections from other devices on your network. Use `127.0.0.1` to keep it to your computer. |
 
-`sendBulkEmail` merges each entry's `ReplacementTemplateData` into `DefaultContent.TemplateData` per key, matching real SES: replacement keys override the defaults (recursively for nested objects; arrays and scalar values are replaced wholesale), and keys the entry doesn't supply fall back to the default data. An empty (`{}`) or absent `ReplacementTemplateData` therefore uses the defaults unchanged.
+| Environment variable | Purpose |
+| - | - |
+| `AWS_SES_ACCOUNT` | JSON returned by `GetAccount` |
+| `SMTP_TRANSPORT` | JSON [Nodemailer SMTP options](https://nodemailer.com/smtp). When set, emails are also forwarded to that server. |
+| `AWS_SES_STRICT_TEMPLATE_RENDERING` | Set to `true` to [reject missing template variables](#missing-variables) |
 
-#### Missing template variables
-
-By default this mock matches SES's send behaviour: a variable referenced in a template but missing from the data renders as an empty string, and the send still succeeds (real SES accepts the request, returns a MessageId, and reports rendering failures asynchronously rather than as a synchronous API error).
-
-If you would rather catch template/data mismatches locally, set the `AWS_SES_STRICT_TEMPLATE_RENDERING=true` environment variable. This makes a missing variable fail fast — a `400` for `sendEmail`, and a `FAILED` entry for `sendBulkEmail`. This is a **deliberate divergence from SES**, intended purely as a local debugging aid; leave it unset for parity.
-
-`testRenderEmailTemplate` always fails fast (`400`) on a missing variable, regardless of this setting — real SES reports missing rendering attributes synchronously for this endpoint, since validating templates is its whole purpose.
-
-### Viewing emails
-
-Navigate to the address and port where the server is running in your browser (e.g. [`localhost:8005`](http://localhost:8005/)).
+See [.env.example](./.env.example) for sample values. The server does not load `.env` files itself.
 
 ### Docker
 
-A Dockerfile that bakes the `/dist/cli.js` is provided. There is also a `compose.yaml` template to create a container running the ses-local-inbox mock server.
+Build and run the image:
+
+```sh
+docker build -t ses-local-inbox .
+docker run --rm -p 8005:8005 ses-local-inbox
+```
+
+There is also a [compose.yaml](./compose.yaml) to copy from.
+
+### As a library
+
+```javascript
+import server from 'ses-local-inbox';
+
+await server({ port: 8005 });
+```
+
+## HTTP API
+
+Use these to check emails from your own tests.
+
+| Request | Result |
+| - | - |
+| `GET /store` | All emails and templates as JSON. Add `?since=` with a Unix timestamp in seconds for emails from then on. |
+| `DELETE /store/:messageId` | Deletes one email |
+| `POST /clear-store` | Deletes all emails and templates |
+| `GET /health-check` | Returns `200` when the server is running |
+
+## Email templates
+
+Templates are rendered with [Handlebars](https://handlebarsjs.com/), the same engine SES uses. Variables (`{{name}}`), dotted paths (`{{user.name}}`), `{{#each}}`, `{{#if}}`, `{{#unless}}` and the other built-in helpers all work.
+
+As on SES, values are **not** HTML-escaped, so escape untrusted input before adding it to the template data.
+
+For `SendBulkEmail`, each entry's `ReplacementTemplateData` is merged into the default `TemplateData`. Replacement values win, nested objects are merged, and arrays are replaced whole. Anything an entry leaves out uses the default.
+
+### Missing variables
+
+A variable missing from the data renders as an empty string and the email still sends. SES also accepts these requests, but reports the rendering failure later.
+
+To catch mistakes sooner, set `AWS_SES_STRICT_TEMPLATE_RENDERING=true`. `SendEmail` then returns a `400`, and `SendBulkEmail` marks the entry as `FAILED`. This is stricter than SES, so leave it off if you want matching behaviour.
+
+`TestRenderEmailTemplate` always returns a `400` for a missing variable, as SES does.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) to get set up.
+
+If a change to the SES APIs would help everyone, please consider sending it to [the original project](https://github.com/domdomegg/aws-ses-v2-local) too.
+
+## Credits
+
+- [Adam Jones](https://github.com/domdomegg) created and maintains [aws-ses-v2-local](https://github.com/domdomegg/aws-ses-v2-local), with help from [its contributors](https://github.com/domdomegg/aws-ses-v2-local/graphs/contributors).
+- [Jason Ilicic](https://github.com/jaseeey) maintains this fork.
+- The inbox uses the [Figtree](https://github.com/erikdkennedy/figtree) typeface, under the [SIL Open Font License](./static/figtree-LICENSE.txt).
+
+Released under the [MIT License](./LICENSE).
